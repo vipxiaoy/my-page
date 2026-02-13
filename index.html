@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>页面加载中...</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            font-family: "Microsoft YaHei", sans-serif;
+            background: #f5f5f5;
+        }
+        /* 主容器 */
+        .container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        /* iframe */
+        #embeddedPage {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+        /* 加载提示 */
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #666;
+            font-size: 14px;
+            display: none;
+        }
+        /* 错误提示 */
+        .error {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #f56c6c;
+            font-size: 14px;
+            text-align: center;
+            padding: 0 20px;
+        }
+        /* 底部版权 */
+        .footer {
+            position: fixed;
+            bottom: 8px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+            z-index: 999;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="loading" id="loading">页面加载中，请稍候...</div>
+        <iframe id="embeddedPage" sandbox="allow-same-origin allow-scripts allow-forms" allowfullscreen></iframe>
+    </div>
+    <!-- 底部标签 -->
+    <div class="footer">腾讯提供技术支持</div>
+
+    <script>
+        // 工具：获取URL参数
+        function getQueryParam(param) {
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                return urlParams.get(param) || '';
+            } catch (e) {
+                return '';
+            }
+        }
+
+        // 工具：安全Base64解码
+        function safeBase64Decode(encodedStr) {
+            try {
+                // 修复Base64补全
+                encodedStr = encodedStr.replace(/\-/g, '+').replace(/\_/g, '/');
+                while (encodedStr.length % 4 !== 0) {
+                    encodedStr += '=';
+                }
+                const decoded = atob(encodedStr);
+                return decodeURIComponent(escape(decoded));
+            } catch (e) {
+                throw new Error('Base64解码失败');
+            }
+        }
+
+        // 工具：判断是否为合法URL
+        function isValidUrl(url) {
+            return /^https?:\/\/.+/i.test(url);
+        }
+
+        // 主逻辑
+        (function() {
+            const loadingEl = document.getElementById('loading');
+            const iframeEl = document.getElementById('embeddedPage');
+            
+            // 显示加载
+            loadingEl.style.display = 'block';
+
+            const encodedUrl = getQueryParam('c');
+            if (!encodedUrl) {
+                loadingEl.style.display = 'none';
+                document.body.innerHTML += '<div class="error">防红接口正常运行</div>';
+                return;
+            }
+
+            try {
+                const realUrl = safeBase64Decode(encodedUrl);
+                if (!isValidUrl(realUrl)) {
+                    throw new Error('非合法网址');
+                }
+
+                // iframe加载完成隐藏加载
+                iframeEl.onload = function() {
+                    loadingEl.style.display = 'none';
+                };
+                // 加载失败
+                iframeEl.onerror = function() {
+                    loadingEl.style.display = 'none';
+                    document.body.innerHTML += '<div class="error">页面加载失败，请重试</div>';
+                };
+
+                iframeEl.src = realUrl;
+            } catch (e) {
+                loadingEl.style.display = 'none';
+                document.body.innerHTML += `<div class="error">${e.message || '链接解析失败'}</div>`;
+            }
+        })();
+    </script>
+</body>
+</html>
